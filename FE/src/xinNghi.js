@@ -1,15 +1,16 @@
 // Dùng chung cho các trang xin nghỉ + "Giờ làm trong ngày".
 // Luật thật nằm ở BE/utils/xinNghi.js; phần cấu hình ở đây chỉ để form hiện đúng ô nhập.
 export const LOAI_NGHI = {
-  nghi_phep: { ten: 'Nghỉ phép', buLui: 0, nhieuNgay: true },
+  nghi_phep: { ten: 'Nghỉ phép', buLui: 0, nhieuNgay: true, theoPhan: true },
   nghi_om: { ten: 'Nghỉ ốm', buLui: 1, nhieuNgay: true },
+  nghi_ro: { ten: 'Nghỉ Ro', buLui: 0, nhieuNgay: true, theoPhan: true },
   che_do_nu: { ten: 'Chế độ nữ (1,5 tiếng)', buLui: 0, soPhut: 90 },
   di_tre: { ten: 'Đi trễ (30 phút)', buLui: 0, soPhut: 30 },
   ve_som: { ten: 'Về sớm (30 phút)', buLui: 0, soPhut: 30 },
   quen_cham_cong: { ten: 'Quên chấm công', buLui: 1 },
 };
 
-// Nghỉ phép chỉ có 3 mức (nghỉ ốm luôn trọn ngày). phut: số phút làm việc được nghỉ.
+// Loại theoPhan (nghỉ phép, Ro) chỉ có 3 mức (nghỉ ốm luôn trọn ngày). phut: số phút làm việc được nghỉ.
 export const PHAN_NGAY_PHEP = [
   { value: '1', ten: '1 ngày (cả ngày)' },
   { value: '0.5', ten: '0,5 ngày (4 tiếng)', phut: 240 },

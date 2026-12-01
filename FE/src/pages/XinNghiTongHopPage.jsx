@@ -10,6 +10,7 @@ const so = (v) => (Number(v) ? Number(v).toLocaleString('vi-VN') : '-');
 const COT = [
   { key: 'phep_ngay', label: 'Phép (ngày)' },
   { key: 'om_ngay', label: 'Ốm (ngày)' },
+  { key: 'ro_ngay', label: 'Ro (ngày)' },
   { key: 'che_do_nu', label: 'Chế độ nữ' },
   { key: 'di_tre', label: 'Đi trễ' },
   { key: 've_som', label: 'Về sớm' },

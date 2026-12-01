@@ -9,17 +9,19 @@ const { GIO_NGHI_TRUA_BAT_DAU, GIO_NGHI_TRUA_KET_THUC } = require('./productivit
 // buLui: nhân viên được kê lùi mấy ngày (0 = từ hôm nay, 1 = từ hôm qua). Admin không bị giới hạn.
 // soPhut: loại có thời lượng cố định -> chỉ nhập giờ bắt đầu, giờ kết thúc tự tính.
 // nhieuNgay: được chọn "đến ngày" (luôn là cả ngày).
-// Nghỉ phép: chỉ 1 ngày, 0,5 hoặc 0,25 ngày (phan_ngay). Nghỉ ốm: luôn trọn ngày, không nhập giờ.
+// theoPhan (phép, Ro): chỉ 1 ngày, 0,5 hoặc 0,25 ngày (phan_ngay). Nghỉ ốm: luôn trọn ngày, không nhập giờ.
+// Nghỉ Ro không giới hạn số lần (không nằm trong GIOI_HAN), các luật còn lại như nghỉ phép.
 const LOAI = {
-  nghi_phep: { ten: 'Nghỉ phép', buLui: 0, nhieuNgay: true },
+  nghi_phep: { ten: 'Nghỉ phép', buLui: 0, nhieuNgay: true, theoPhan: true },
   nghi_om: { ten: 'Nghỉ ốm', buLui: 1, nhieuNgay: true },
+  nghi_ro: { ten: 'Nghỉ Ro', buLui: 0, nhieuNgay: true, theoPhan: true },
   che_do_nu: { ten: 'Chế độ nữ', buLui: 0, soPhut: 90 },
   di_tre: { ten: 'Đi trễ', buLui: 0, soPhut: 30 },
   ve_som: { ten: 'Về sớm', buLui: 0, soPhut: 30 },
   quen_cham_cong: { ten: 'Quên chấm công', buLui: 1 },
 };
 
-const PHUT_PHEP = { 0.5: 240, 0.25: 120 }; // phép theo phần ngày -> số phút làm việc được nghỉ
+const PHUT_PHEP = { 0.5: 240, 0.25: 120 }; // phép / Ro theo phần ngày -> số phút làm việc được nghỉ
 
 const TRANG_THAI = { cho_duyet: 'Chờ duyệt', da_duyet: 'Đã duyệt', tu_choi: 'Từ chối' };
 
@@ -110,14 +112,16 @@ function chuanHoaDon(body = {}) {
   } else if (loai === 'nghi_om') {
     if (tu_gio || den_gio) throw new AppError(400, 'Nghỉ ốm tính trọn ngày, không nhập giờ');
   } else {
-    // nghỉ phép: cả ngày (không có giờ) hoặc 0,5 / 0,25 ngày (chọn giờ bắt đầu, giờ kết thúc tự tính)
+    // phép / Ro: cả ngày (không có giờ) hoặc 0,5 / 0,25 ngày (chọn giờ bắt đầu, giờ kết thúc tự tính)
     const phan = body.phan_ngay ? Number(body.phan_ngay) : 1;
     if (phan === 1) {
-      if (tu_gio || den_gio) throw new AppError(400, 'Nghỉ phép theo giờ thì chọn 0,5 hoặc 0,25 ngày');
+      if (tu_gio || den_gio) throw new AppError(400, `${cauHinh.ten} theo giờ thì chọn 0,5 hoặc 0,25 ngày`);
     } else {
-      if (!Object.hasOwn(PHUT_PHEP, String(phan))) throw new AppError(400, 'Nghỉ phép chỉ được 1, 0,5 hoặc 0,25 ngày');
+      if (!Object.hasOwn(PHUT_PHEP, String(phan))) {
+        throw new AppError(400, `${cauHinh.ten} chỉ được 1, 0,5 hoặc 0,25 ngày`);
+      }
       if (nhieuNgay) throw new AppError(400, 'Nghỉ nhiều ngày chỉ kê được cả ngày');
-      if (!tu_gio) throw new AppError(400, 'Nghỉ phép: cần chọn giờ bắt đầu');
+      if (!tu_gio) throw new AppError(400, `${cauHinh.ten}: cần chọn giờ bắt đầu`);
       den_gio = gioKetThucPhep(tu_gio, PHUT_PHEP[phan]);
     }
   }
@@ -161,7 +165,7 @@ function kiemHan(loai, ngay) {
 
 // ---------- Kiểm tra trùng đơn + giới hạn số lần ----------
 const gio5 = (t) => (t ? t.slice(0, 5) : null);
-const caNgay = (d) => (d.loai === 'nghi_phep' || d.loai === 'nghi_om') && !d.tu_gio;
+const caNgay = (d) => !!LOAI[d.loai].nhieuNgay && !d.tu_gio; // phép / ốm / Ro trọn ngày
 
 function biTrung(a, b) {
   if (caNgay(a) || caNgay(b)) return true;

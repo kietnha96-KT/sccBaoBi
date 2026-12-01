@@ -160,16 +160,20 @@ const SO_GIO = `(EXTRACT(EPOCH FROM (x.den_gio - x.tu_gio))
 
 // Tổng hợp tháng: admin (nhansuId = null) liệt kê MỌI nhân viên kể cả người không có đơn; nhân viên chỉ 1 dòng
 // của mình. Số liệu CHỈ cộng đơn đã duyệt; cho_duyet = số ngày còn chờ để cảnh báo.
-// Phép: cả ngày = 1, theo giờ = số giờ / 8 (ra số lẻ thập phân). Ốm: có đơn trong ngày là 1 ngày, kể cả kê theo giờ.
+// Phép và Ro (cộng riêng): cả ngày = 1, theo giờ = số giờ / 8 (ra số lẻ thập phân). Ốm: có đơn trong ngày là 1 ngày, kể cả kê theo giờ.
+const congNgayNghi = (loai, cot) =>
+  `ROUND(COALESCE(SUM(CASE WHEN x.tu_gio IS NULL THEN 1 ELSE ${SO_GIO} / ${GIO_CONG_NGAY} END)
+     FILTER (WHERE x.trang_thai = 'da_duyet' AND x.loai = '${loai}'), 0)::numeric, 3)::float AS ${cot}`;
+
 async function tongHop(thang, nhansuId) {
   const params = [dauThang(thang)];
   if (nhansuId) params.push(nhansuId);
   const duyet = (dk) => `FILTER (WHERE x.trang_thai = 'da_duyet' AND ${dk})`;
   const result = await pool.query(
     `SELECT ns.id AS nhansu_id, ns.ho_ten,
-       ROUND(COALESCE(SUM(CASE WHEN x.tu_gio IS NULL THEN 1 ELSE ${SO_GIO} / ${GIO_CONG_NGAY} END)
-         ${duyet("x.loai = 'nghi_phep'")}, 0)::numeric, 3)::float AS phep_ngay,
+       ${congNgayNghi('nghi_phep', 'phep_ngay')},
        (COUNT(DISTINCT x.ngay) ${duyet("x.loai = 'nghi_om'")})::int AS om_ngay,
+       ${congNgayNghi('nghi_ro', 'ro_ngay')},
        (COUNT(*) ${duyet("x.loai = 'che_do_nu'")})::int AS che_do_nu,
        (COUNT(*) ${duyet("x.loai = 'di_tre'")})::int AS di_tre,
        (COUNT(*) ${duyet("x.loai = 've_som'")})::int AS ve_som,
@@ -211,6 +215,7 @@ router.get('/tong-hop/export', async (req, res) => {
           { header: 'Họ tên', key: 'ho_ten', width: 28 },
           { header: 'Phép (ngày)', key: 'phep_ngay', width: 14 },
           { header: 'Ốm (ngày)', key: 'om_ngay', width: 12 },
+          { header: 'Ro (ngày)', key: 'ro_ngay', width: 12 },
           { header: 'Chế độ nữ (lần)', key: 'che_do_nu', width: 16 },
           { header: 'Đi trễ (lần)', key: 'di_tre', width: 14 },
           { header: 'Về sớm (lần)', key: 've_som', width: 14 },

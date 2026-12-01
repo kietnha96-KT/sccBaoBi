@@ -37,7 +37,7 @@ function ketThucPhep(tuGio, phut) {
   return batDau < '11:30' && ketThuc > '11:30' ? congPhut(ketThuc, 60) : ketThuc;
 }
 
-// Đơn đang sửa là mức nào: tính từ số phút làm việc giữa 2 giờ. Đơn kiểu cũ (giờ tùy ý) -> '1'.
+// Đơn phép / Ro đang sửa là mức nào: tính từ số phút làm việc giữa 2 giờ. Đơn kiểu cũ (giờ tùy ý) -> '1'.
 function phanNgayCuaDon(don) {
   if (!don?.tu_gio || !don.den_gio) return '1';
   const tu = doiRaPhut(don.tu_gio);
@@ -56,7 +56,7 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
     loai: don?.loai || 'nghi_phep',
     ngay: don?.ngay || todayStr(),
     den_ngay: '',
-    phan_ngay: phanNgayCuaDon(don), // chỉ dùng cho nghỉ phép
+    phan_ngay: phanNgayCuaDon(don), // chỉ dùng cho nghỉ phép / Ro
     tu_gio: gio5(don?.tu_gio),
     den_gio: gio5(don?.den_gio),
     moc: don?.den_gio && !don?.tu_gio ? 'ra' : 'vao', // quên chấm công: chỉ 1 trong 2
@@ -84,11 +84,11 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
   const laQuen = form.loai === 'quen_cham_cong';
   const truongQuen = form.moc === 'vao' ? 'tu_gio' : 'den_gio';
   const tenMoc = form.moc === 'vao' ? 'Giờ vào' : 'Giờ ra';
-  const laPhep = form.loai === 'nghi_phep';
-  const nghiTheoNgay = !loai.soPhut && !laQuen; // phép / ốm
+  const theoPhan = !!loai.theoPhan; // phép / Ro
+  const nghiTheoNgay = !loai.soPhut && !laQuen; // phép / ốm / Ro
   const nhieuNgay = nghiTheoNgay && form.den_ngay > form.ngay;
-  // > 0 khi là phép 0,5 / 0,25 ngày (đợt nhiều ngày luôn là cả ngày)
-  const phutPhep = laPhep && !nhieuNgay ? PHAN_NGAY_PHEP.find((p) => p.value === form.phan_ngay)?.phut : undefined;
+  // > 0 khi là phép / Ro 0,5 / 0,25 ngày (đợt nhiều ngày luôn là cả ngày)
+  const phutPhep = theoPhan && !nhieuNgay ? PHAN_NGAY_PHEP.find((p) => p.value === form.phan_ngay)?.phut : undefined;
   const min = isAdmin ? undefined : ngaySomNhat(loai.buLui);
   const gioiHan = (conLaiData?.data || []).find((g) => g.loai.includes(form.loai));
   const laChuNhat = form.ngay && new Date(`${form.ngay}T00:00:00Z`).getUTCDay() === 0;
@@ -109,7 +109,7 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
     if ((loai.soPhut || phutPhep) && !form.tu_gio) return setError('Chọn giờ bắt đầu');
     if (laQuen && !form[truongQuen]) return setError(`Chọn ${tenMoc.toLowerCase()}`);
 
-    const boGio = nghiTheoNgay && !phutPhep; // ốm và phép cả ngày: không gửi giờ
+    const boGio = nghiTheoNgay && !phutPhep; // ốm và nghỉ cả ngày: không gửi giờ
     const body = {
       loai: form.loai,
       ngay: form.ngay,
@@ -198,7 +198,7 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
           </div>
         )}
 
-        {laPhep && !nhieuNgay && (
+        {theoPhan && !nhieuNgay && (
           <div className="field">
             <label>
               Số ngày nghỉ<span className="req">*</span>

@@ -319,6 +319,46 @@ async function main() {
   )).rows.map((x) => x.id);
   check('co_bao_cao khớp dữ liệu báo cáo', ds.every((x) => x.co_bao_cao === coThat.includes(x.id)), ds);
   check('người mới chưa có báo cáo -> co_bao_cao = false', ds.find((x) => x.id === dId)?.co_bao_cao === false);
+
+  console.log('\n[Nghỉ Ro]');
+  const eId = await taoNhanSu('Test Xin Nghỉ E');
+  const e = ky(eId, 'nhan_vien');
+  const ro = (token, body) => ke(token, { loai: 'nghi_ro', ...body });
+  r = await ro(e, { ngay: t2, den_ngay: t6 });
+  check('Ro nhiều ngày', r.status === 201 && r.data.so_ngay === 5, r.data);
+  const tuanSau = cong(t2, 7);
+  r = await ro(e, { ngay: tuanSau, den_ngay: cong(tuanSau, 5) });
+  check('Ro kê tiếp trong cùng khoảng, không giới hạn số lần', r.status === 201 && r.data.so_ngay === 6, r.data);
+  check('trùng: kê phép vào ngày đã Ro -> 409', (await ke(e, { loai: 'nghi_phep', ngay: t2 })).status === 409);
+  check('trùng: kê ốm vào ngày đã Ro -> 409', (await ke(e, { loai: 'nghi_om', ngay: t3 })).status === 409);
+  check('trùng: đi trễ vào ngày Ro cả ngày -> 409', (await ke(e, { loai: 'di_tre', ngay: t4, tu_gio: '07:30' })).status === 409);
+  check('trùng: Ro 2 lần cùng ngày -> 409', (await ro(e, { ngay: t5 })).status === 409);
+  const ngayGio = cong(t2, 14); // thứ Hai của tuần sau nữa
+  r = await ro(e, { ngay: ngayGio, phan_ngay: 0.25, tu_gio: '07:30' });
+  check('Ro 0,25 ngày', r.status === 201, r.data);
+  check('trùng giờ: phép chồng lên giờ Ro -> 409',
+    (await ke(e, { loai: 'nghi_phep', ngay: ngayGio, phan_ngay: 0.25, tu_gio: '08:30' })).status === 409);
+  check('khác giờ: phép buổi chiều cùng ngày -> được',
+    (await ke(e, { loai: 'nghi_phep', ngay: ngayGio, phan_ngay: 0.25, tu_gio: '14:00' })).status === 201);
+  check('Ro giờ tùy ý -> 400', (await ro(e, { ngay: cong(ngayGio, 1), tu_gio: '08:00', den_gio: '11:00' })).status === 400);
+  check('Ro Chủ nhật -> 400', (await ro(e, { ngay: cn })).status === 400);
+  const roHomQua = await ro(e, { ngay: cong(homNay, -1) });
+  check('Ro hôm qua -> nhân viên bị chặn (hạn như phép)', roHomQua.status === (thu(cong(homNay, -1)) === 0 ? 400 : 403), roHomQua);
+
+  // tổng hợp: admin kê hộ (duyệt luôn) ở tháng đã qua
+  const eq = ky(adminId, 'admin');
+  await ro(eq, { nhansu_id: eId, ngay: q });
+  await ro(eq, { nhansu_id: eId, ngay: cong(q, 1), phan_ngay: 0.5, tu_gio: '07:30' });
+  await ro(eq, { nhansu_id: eId, ngay: cong(q, 2), phan_ngay: 0.25, tu_gio: '07:30' });
+  r = await call(admin, 'GET', `/xin-nghi/tong-hop?thang=${q.slice(0, 7)}`);
+  const te = r.data.data.find((x) => x.nhansu_id === eId);
+  check('tổng hợp Ro = 1,75, không lẫn sang phép', te?.ro_ngay === 1.75 && te.phep_ngay === 0, te);
+  const xr = await fetch(`${BASE}/api/xin-nghi/tong-hop/export?thang=${q.slice(0, 7)}`, { headers: { Authorization: 'Bearer ' + e } });
+  const wbRo = new ExcelJS.Workbook();
+  await wbRo.xlsx.load(Buffer.from(await xr.arrayBuffer()));
+  const tieuDe = wbRo.getWorksheet('TongHop').getRow(1).values;
+  check('Excel có cột Ro, chi tiết ghi "Nghỉ Ro"',
+    tieuDe.includes('Ro (ngày)') && wbRo.getWorksheet('ChiTiet').getSheetValues().slice(2).every((d) => d[3] === 'Nghỉ Ro'));
 }
 
 main()
