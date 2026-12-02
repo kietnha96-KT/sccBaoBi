@@ -160,7 +160,8 @@ const SO_GIO = `(EXTRACT(EPOCH FROM (x.den_gio - x.tu_gio))
 
 // Tổng hợp tháng: admin (nhansuId = null) liệt kê MỌI nhân viên kể cả người không có đơn; nhân viên chỉ 1 dòng
 // của mình. Số liệu CHỈ cộng đơn đã duyệt; cho_duyet = số ngày còn chờ để cảnh báo.
-// Phép và Ro (cộng riêng): cả ngày = 1, theo giờ = số giờ / 8 (ra số lẻ thập phân). Ốm: có đơn trong ngày là 1 ngày, kể cả kê theo giờ.
+// Phép và Ro (mỗi loại cộng riêng): cả ngày = 1, theo giờ = số giờ / 8 (ra số lẻ thập phân). Ốm: có đơn trong ngày là 1 ngày.
+// Đi ra ngoài KHÔNG có trong tổng hợp (chỉ xem ở danh sách đơn và sheet chi tiết của Excel).
 const congNgayNghi = (loai, cot) =>
   `ROUND(COALESCE(SUM(CASE WHEN x.tu_gio IS NULL THEN 1 ELSE ${SO_GIO} / ${GIO_CONG_NGAY} END)
      FILTER (WHERE x.trang_thai = 'da_duyet' AND x.loai = '${loai}'), 0)::numeric, 3)::float AS ${cot}`;

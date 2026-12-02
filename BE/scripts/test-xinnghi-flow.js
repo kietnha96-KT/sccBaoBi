@@ -359,6 +359,45 @@ async function main() {
   const tieuDe = wbRo.getWorksheet('TongHop').getRow(1).values;
   check('Excel có cột Ro, chi tiết ghi "Nghỉ Ro"',
     tieuDe.includes('Ro (ngày)') && wbRo.getWorksheet('ChiTiet').getSheetValues().slice(2).every((d) => d[3] === 'Nghỉ Ro'));
+
+  console.log('\n[Đi ra ngoài]');
+  const fId = await taoNhanSu('Test Xin Nghỉ F');
+  const f = ky(fId, 'nhan_vien');
+  const ra = (token, body) => ke(token, { loai: 'ra_ngoai', ...body });
+  r = await ra(f, { ngay: t2, tu_gio: '09:15', den_gio: '10:40' });
+  check('chọn giờ phút tự do 09:15 - 10:40', r.status === 201, r.data);
+  const luu = (await pool.query('SELECT tu_gio, den_gio FROM XinNghi WHERE id = $1', [r.data.ids?.[0]])).rows[0];
+  check('lưu đúng giờ đã chọn, không bị làm tròn', luu?.tu_gio.startsWith('09:15') && luu.den_gio.startsWith('10:40'), luu);
+  check('thiếu đến giờ -> 400', (await ra(f, { ngay: t3, tu_gio: '09:00' })).status === 400);
+  check('không nhập giờ -> 400', (await ra(f, { ngay: t3 })).status === 400);
+  check('đến giờ <= từ giờ -> 400', (await ra(f, { ngay: t3, tu_gio: '10:00', den_gio: '10:00' })).status === 400);
+  check('nhiều ngày -> 400', (await ra(f, { ngay: t3, den_ngay: t4, tu_gio: '09:00', den_gio: '10:00' })).status === 400);
+  check('lần 2 cùng ngày, giờ khác (13:00 - 14:00), không giới hạn số lần', (await ra(f, { ngay: t2, tu_gio: '13:00', den_gio: '14:00' })).status === 201);
+  check('chồng giờ lần 1 -> 409', (await ra(f, { ngay: t2, tu_gio: '10:00', den_gio: '11:00' })).status === 409);
+  check('sát giờ (10:40 - 11:00) -> được', (await ra(f, { ngay: t2, tu_gio: '10:40', den_gio: '11:00' })).status === 201);
+  check('trùng giờ với phép 0,25 ngày -> 409', await (async () => {
+    await ke(f, { loai: 'nghi_phep', ngay: t3, phan_ngay: 0.25, tu_gio: '08:00' });
+    return (await ra(f, { ngay: t3, tu_gio: '08:30', den_gio: '09:00' })).status === 409;
+  })());
+  check('khác giờ với phép (sau 12:30) -> được', (await ra(f, { ngay: t3, tu_gio: '15:00', den_gio: '16:00' })).status === 201);
+  check('ngày đã nghỉ phép cả ngày -> 409', await (async () => {
+    await ke(f, { loai: 'nghi_phep', ngay: t4 });
+    return (await ra(f, { ngay: t4, tu_gio: '09:00', den_gio: '10:00' })).status === 409;
+  })());
+  const raHomQua = await ra(f, { ngay: cong(homNay, -1), tu_gio: '09:00', den_gio: '10:00' });
+  check('hôm qua -> nhân viên bị chặn (hạn như phép)', raHomQua.status === (thu(cong(homNay, -1)) === 0 ? 400 : 403), raHomQua);
+  // đi ra ngoài (admin kê hộ, duyệt luôn) KHÔNG xuất hiện ở tổng hợp tháng, chỉ ở sheet chi tiết của Excel
+  await ra(eq, { nhansu_id: fId, ngay: q, tu_gio: '08:00', den_gio: '10:30' });
+  r = await call(admin, 'GET', `/xin-nghi/tong-hop?thang=${q.slice(0, 7)}`);
+  const tf = r.data.data.find((x) => x.nhansu_id === fId);
+  check('tổng hợp tháng không có cột đi ra ngoài, không lẫn sang phép / Ro',
+    tf && tf.phep_ngay === 0 && tf.ro_ngay === 0 && !Object.keys(tf).some((k) => k.startsWith('ra_ngoai')), tf);
+  const xf = await fetch(`${BASE}/api/xin-nghi/tong-hop/export?thang=${q.slice(0, 7)}`, { headers: { Authorization: 'Bearer ' + admin } });
+  const wbF = new ExcelJS.Workbook();
+  await wbF.xlsx.load(Buffer.from(await xf.arrayBuffer()));
+  check('Excel: sheet tổng hợp không có cột đi ra ngoài, sheet chi tiết vẫn ghi đơn',
+    !wbF.getWorksheet('TongHop').getRow(1).values.some((v) => String(v).includes('ra ngoài')) &&
+      wbF.getWorksheet('ChiTiet').getSheetValues().slice(2).some((d) => d[1] === 'Test Xin Nghỉ F' && d[3] === 'Đi ra ngoài'));
 }
 
 main()

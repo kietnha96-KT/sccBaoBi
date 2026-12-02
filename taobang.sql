@@ -169,7 +169,7 @@ CREATE TABLE XinNghi (
     nhansu_id       INTEGER NOT NULL REFERENCES NhanSu(id),   -- người nghỉ
     ngay            DATE NOT NULL,                            -- 1 dòng = 1 người, 1 ngày, 1 loại
     loai            VARCHAR(20) NOT NULL
-                    CHECK (loai IN ('nghi_phep', 'nghi_om', 'nghi_ro', 'che_do_nu',
+                    CHECK (loai IN ('nghi_phep', 'nghi_om', 'nghi_ro', 'ra_ngoai', 'che_do_nu',
                                     'di_tre', 've_som', 'quen_cham_cong')),
     tu_gio          TIME,        -- nghỉ phép/ốm/Ro: trống cả hai = cả ngày; quên chấm công: giờ vào (mỗi đơn chỉ 1 trong 2 cột)
     den_gio         TIME,        -- quên chấm công: giờ ra

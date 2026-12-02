@@ -85,7 +85,8 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
   const truongQuen = form.moc === 'vao' ? 'tu_gio' : 'den_gio';
   const tenMoc = form.moc === 'vao' ? 'Giờ vào' : 'Giờ ra';
   const theoPhan = !!loai.theoPhan; // phép / Ro
-  const nghiTheoNgay = !loai.soPhut && !laQuen; // phép / ốm / Ro
+  const theoGio = !!loai.theoGio; // đi ra ngoài: tự chọn từ giờ đến giờ
+  const nghiTheoNgay = !loai.soPhut && !laQuen && !theoGio; // phép / ốm / Ro
   const nhieuNgay = nghiTheoNgay && form.den_ngay > form.ngay;
   // > 0 khi là phép / Ro 0,5 / 0,25 ngày (đợt nhiều ngày luôn là cả ngày)
   const phutPhep = theoPhan && !nhieuNgay ? PHAN_NGAY_PHEP.find((p) => p.value === form.phan_ngay)?.phut : undefined;
@@ -107,6 +108,8 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
     setError('');
     if (chonNguoi && !nhanSuId) return setError('Chọn nhân viên');
     if ((loai.soPhut || phutPhep) && !form.tu_gio) return setError('Chọn giờ bắt đầu');
+    if (theoGio && (!form.tu_gio || !form.den_gio)) return setError('Nhập đủ từ giờ và đến giờ');
+    if (theoGio && form.den_gio <= form.tu_gio) return setError('Đến giờ phải sau từ giờ');
     if (laQuen && !form[truongQuen]) return setError(`Chọn ${tenMoc.toLowerCase()}`);
 
     const boGio = nghiTheoNgay && !phutPhep; // ốm và nghỉ cả ngày: không gửi giờ
@@ -115,7 +118,8 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
       ngay: form.ngay,
       den_ngay: nhieuNgay ? form.den_ngay : undefined,
       tu_gio: boGio || (laQuen && form.moc !== 'vao') ? null : form.tu_gio || null,
-      den_gio: laQuen && form.moc === 'ra' ? form.den_gio : null, // các loại khác BE tự tính giờ kết thúc
+      // quên chấm công (giờ ra) và đi ra ngoài tự nhập giờ kết thúc; các loại khác BE tự tính
+      den_gio: (laQuen && form.moc === 'ra') || theoGio ? form.den_gio : null,
       phan_ngay: phutPhep ? Number(form.phan_ngay) : undefined,
       ly_do: form.ly_do,
     };
@@ -211,6 +215,13 @@ export default function XinNghiForm({ don, keHo, onSaved }) {
               ))}
             </select>
           </div>
+        )}
+
+        {theoGio && (
+          <>
+            <TimeSelect label="Từ giờ" value={form.tu_gio} onChange={(v) => doi({ tu_gio: v })} required />
+            <TimeSelect label="Đến giờ" value={form.den_gio} onChange={(v) => doi({ den_gio: v })} required />
+          </>
         )}
 
         {phutPhep && (

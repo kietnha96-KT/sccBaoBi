@@ -11,10 +11,12 @@ const { GIO_NGHI_TRUA_BAT_DAU, GIO_NGHI_TRUA_KET_THUC } = require('./productivit
 // nhieuNgay: được chọn "đến ngày" (luôn là cả ngày).
 // theoPhan (phép, Ro): chỉ 1 ngày, 0,5 hoặc 0,25 ngày (phan_ngay). Nghỉ ốm: luôn trọn ngày, không nhập giờ.
 // Nghỉ Ro không giới hạn số lần (không nằm trong GIOI_HAN), các luật còn lại như nghỉ phép.
+// theoGio (Đi ra ngoài): 1 ngày, TỰ chọn từ giờ đến giờ (giờ phút bất kỳ), không giới hạn số lần, trùng giờ thì chặn.
 const LOAI = {
   nghi_phep: { ten: 'Nghỉ phép', buLui: 0, nhieuNgay: true, theoPhan: true },
   nghi_om: { ten: 'Nghỉ ốm', buLui: 1, nhieuNgay: true },
   nghi_ro: { ten: 'Nghỉ Ro', buLui: 0, nhieuNgay: true, theoPhan: true },
+  ra_ngoai: { ten: 'Đi ra ngoài', buLui: 0, theoGio: true },
   che_do_nu: { ten: 'Chế độ nữ', buLui: 0, soPhut: 90 },
   di_tre: { ten: 'Đi trễ', buLui: 0, soPhut: 30 },
   ve_som: { ten: 'Về sớm', buLui: 0, soPhut: 30 },
@@ -109,6 +111,9 @@ function chuanHoaDon(body = {}) {
     if (!tu_gio === !den_gio) {
       throw new AppError(400, 'Quên chấm công: mỗi đơn chỉ chọn 1 mốc, giờ vào hoặc giờ ra (quên cả hai thì kê 2 đơn)');
     }
+  } else if (cauHinh.theoGio) {
+    // đi ra ngoài: bắt buộc đủ từ giờ - đến giờ, thứ tự giờ kiểm ở dưới
+    if (!tu_gio || !den_gio) throw new AppError(400, `${cauHinh.ten}: cần nhập đủ từ giờ và đến giờ`);
   } else if (loai === 'nghi_om') {
     if (tu_gio || den_gio) throw new AppError(400, 'Nghỉ ốm tính trọn ngày, không nhập giờ');
   } else {

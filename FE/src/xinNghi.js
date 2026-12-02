@@ -4,6 +4,7 @@ export const LOAI_NGHI = {
   nghi_phep: { ten: 'Nghỉ phép', buLui: 0, nhieuNgay: true, theoPhan: true },
   nghi_om: { ten: 'Nghỉ ốm', buLui: 1, nhieuNgay: true },
   nghi_ro: { ten: 'Nghỉ Ro', buLui: 0, nhieuNgay: true, theoPhan: true },
+  ra_ngoai: { ten: 'Đi ra ngoài', buLui: 0, theoGio: true }, // tự chọn từ giờ đến giờ, 1 ngày
   che_do_nu: { ten: 'Chế độ nữ (1,5 tiếng)', buLui: 0, soPhut: 90 },
   di_tre: { ten: 'Đi trễ (30 phút)', buLui: 0, soPhut: 30 },
   ve_som: { ten: 'Về sớm (30 phút)', buLui: 0, soPhut: 30 },
